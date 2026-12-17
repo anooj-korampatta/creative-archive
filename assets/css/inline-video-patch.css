@@ -1,0 +1,28 @@
+/* Inline video playback patch */
+.inline-video-wrap {
+  position: relative;
+  overflow: hidden;
+  background: #111;
+}
+
+.inline-card-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  background: #111;
+}
+
+/* Keep the same card proportions already used by the portfolio */
+.portfolio-card.portrait .inline-video-wrap {
+  aspect-ratio: 3 / 4;
+}
+
+.portfolio-card.landscape .inline-video-wrap {
+  aspect-ratio: 16 / 9;
+}
+
+/* Prevent the controls from triggering image/modal-like interactions */
+.inline-card-video {
+  cursor: default;
+}

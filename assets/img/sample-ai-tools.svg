@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
+  <rect width="1200" height="675" fill="#f3f5f7"/>
+  <rect x="72" y="72" width="1056" height="531" rx="34" fill="#ffffff" stroke="#dfe3e8"/>
+  <text x="120" y="155" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#111827">AI Tools &amp; Models</text>
+  <text x="120" y="194" font-family="Arial,sans-serif" font-size="18" fill="#6b7280">Exploration · Comparison · Practical adoption</text>
+  <g transform="translate(120 260)">
+    <rect width="205" height="170" rx="22" fill="#eef8ec"/>
+    <circle cx="48" cy="48" r="22" fill="#3FAE2A"/>
+    <text x="84" y="55" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#111827">Image</text>
+    <text x="24" y="112" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Concept visuals</text>
+    <text x="24" y="140" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Campaign ideation</text>
+  </g>
+  <g transform="translate(345 260)">
+    <rect width="205" height="170" rx="22" fill="#f4f5fb"/>
+    <circle cx="48" cy="48" r="22" fill="#7C8CF8"/>
+    <text x="84" y="55" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#111827">Video</text>
+    <text x="24" y="112" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Image-to-video</text>
+    <text x="24" y="140" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Motion testing</text>
+  </g>
+  <g transform="translate(570 260)">
+    <rect width="205" height="170" rx="22" fill="#fbf6ea"/>
+    <circle cx="48" cy="48" r="22" fill="#E9B949"/>
+    <text x="84" y="55" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#111827">Coding</text>
+    <text x="24" y="112" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Rapid prototyping</text>
+    <text x="24" y="140" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Automation</text>
+  </g>
+  <g transform="translate(795 260)">
+    <rect width="205" height="170" rx="22" fill="#fbefef"/>
+    <circle cx="48" cy="48" r="22" fill="#E66A6A"/>
+    <text x="84" y="55" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#111827">Decks</text>
+    <text x="24" y="112" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Presentation AI</text>
+    <text x="24" y="140" font-family="Arial,sans-serif" font-size="16" fill="#6b7280">Brand workflows</text>
+  </g>
+</svg>
