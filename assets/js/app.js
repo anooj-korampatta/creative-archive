@@ -1,12 +1,12 @@
 (() => {
   const sections = [
-    {name:'Moment Marketing', label:'Moment Marketing', icon:'bi-lightning-charge'},
-    {name:'AI Creative Visuals', label:'AI Creative', icon:'bi-stars'},
-    {name:'Initiative Ideas Proposed', label:'Initiatives', icon:'bi-lightbulb'},
-    {name:'AI Enablement & Brand Automation', label:'AI Enablement', icon:'bi-cpu'},
-    {name:'AI Tools & Models Explored', label:'AI Tools & Models', icon:'bi-boxes'},
-    {name:'Website Excellence & Digital Experience', label:'Web & Digital', icon:'bi-window-stack'},
-    {name:'Executive Communications & Strategic Presentations', label:'Presentations', icon:'bi-easel2'}
+    {name:'Moment Marketing', label:'Moment Marketing', route:'moment-marketing', icon:'bi-lightning-charge'},
+    {name:'AI Creative Visuals', label:'AI Creative', route:'ai-creative', icon:'bi-stars'},
+    {name:'Initiative Ideas Proposed', label:'Initiatives', route:'initiatives', icon:'bi-lightbulb'},
+    {name:'AI Enablement & Brand Automation', label:'AI Enablement', route:'ai-enablement', icon:'bi-cpu'},
+    {name:'AI Tools & Models Explored', label:'AI Tools & Models', route:'ai-tools-models', icon:'bi-boxes'},
+    {name:'Website Excellence & Digital Experience', label:'Web & Digital', route:'web-digital', icon:'bi-window-stack'},
+    {name:'Executive Communications & Strategic Presentations', label:'Presentations', route:'presentations', icon:'bi-easel2'}
   ];
 
   let entries = [];
@@ -22,6 +22,167 @@
   const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
   const quarterOf = d => 'Q' + (Math.floor(new Date(d).getMonth()/3)+1);
   const sectionBySlug = value => sections.find(s => slug(s.name) === value);
+
+  // Hash URLs work on GitHub Pages without additional pages or server rewrites.
+  // Database section names are unchanged; routes use short, stable identifiers.
+  const statusRoutes = [
+    ['all','all'], ['Delivered','delivered'], ['Published','published'],
+    ['Completed','completed'], ['Presented','presented'], ['Proposed','proposed'],
+    ['Liked — On Hold','on-hold'], ['Rejected','rejected'], ['In Progress','in-progress']
+  ];
+  let defaultYear = String(new Date().getFullYear());
+  let lastRenderedURL = '';
+  let copyResetTimer;
+
+  function initSectionLinkStyles(){
+    if(document.getElementById('archiveSectionLinkStyles')) return;
+    const link=document.createElement('link');
+    link.id='archiveSectionLinkStyles';
+    link.rel='stylesheet';
+    const scriptURL=document.currentScript?.src || new URL('assets/js/app.js',document.baseURI).href;
+    link.href=new URL('../css/section-links.css?v=20261217',scriptURL).href;
+    document.head.appendChild(link);
+  }
+
+  function viewFromRoute(value){
+    const key=String(value||'overview').toLowerCase();
+    const section=sections.find(s=>s.route===key || slug(s.name)===key);
+    return section ? slug(section.name) : 'overview';
+  }
+
+  function statusFromRoute(value){
+    const key=String(value||'all').toLowerCase();
+    return statusRoutes.find(([name,route])=>name.toLowerCase()===key || route===key || slug(name)===key)?.[0] || 'all';
+  }
+
+  function validYear(value){return /^[1-9]\d{3}$/.test(String(value||''))}
+
+  function readRoute(){
+    const fragment=window.location.hash.slice(1);
+    let section='overview', params;
+    if(/^(section|view)=/.test(fragment)){
+      // Accept parameter-style links as well as the short category URLs.
+      params=new URLSearchParams(fragment);
+      section=params.get('section') || params.get('view');
+    } else {
+      const separator=fragment.indexOf('?');
+      section=(separator===-1 ? fragment : fragment.slice(0,separator)).replace(/^\//,'');
+      try {section=decodeURIComponent(section)} catch (_) {section='overview'}
+      params=new URLSearchParams(separator===-1 ? '' : fragment.slice(separator+1));
+    }
+    const requestedYear=params.get('year');
+    const requestedQuarter=String(params.get('quarter')||'all').toUpperCase();
+    return {
+      view:viewFromRoute(section),
+      year:validYear(requestedYear) ? requestedYear : defaultYear,
+      quarter:/^Q[1-4]$/.test(requestedQuarter) ? requestedQuarter : 'all',
+      status:statusFromRoute(params.get('status'))
+    };
+  }
+
+  function routeURL(view=activeView,status=activeStatus){
+    const route=sectionBySlug(view)?.route || 'overview';
+    const params=new URLSearchParams();
+    params.set('year',$('yearFilter').value || defaultYear);
+    if($('quarterFilter').value!=='all') params.set('quarter',$('quarterFilter').value);
+    const statusKey=statusRoutes.find(([name])=>name===status)?.[1];
+    if(statusKey && statusKey!=='all') params.set('status',statusKey);
+    const url=new URL(window.location.href);
+    // Share only the recognised portfolio filters, never unrelated URL values.
+    url.search='';
+    url.hash=route+'?'+params.toString();
+    return url.href;
+  }
+
+  function writeRoute(mode){
+    const url=routeURL();
+    if(url!==window.location.href){
+      const method=mode==='push' ? 'pushState' : 'replaceState';
+      window.history[method](null,'',url);
+    }
+    lastRenderedURL=window.location.href;
+  }
+
+  function showCurrentView(mode='push',resetScroll=false){
+    renderSidebar();
+    render();
+    writeRoute(mode);
+    if(resetScroll) $('workspaceContent').scrollTop=0;
+  }
+
+  function navigateTo(view,status='all',resetScroll=true){
+    activeView=viewFromRoute(view);
+    activeStatus=statusFromRoute(status);
+    closeMobileSidebar();
+    showCurrentView('push',resetScroll);
+  }
+
+  function restoreRoute(){
+    // Browsers can emit both popstate and hashchange for the same traversal.
+    if(lastRenderedURL===window.location.href) return;
+    const route=readRoute();
+    if(![...$('yearFilter').options].some(option=>option.value===route.year)){
+      // A shared empty period must stay empty, not silently show another year.
+      $('yearFilter').add(new Option(route.year,route.year));
+    }
+    $('yearFilter').value=route.year;
+    $('quarterFilter').value=route.quarter;
+    activeView=route.view;
+    activeStatus=route.status;
+    closeMobileSidebar();
+    showCurrentView('replace',true);
+  }
+
+  function shareActions(count=''){
+    return `<div class="archive-share-actions">${count ? `<div class="content-count">${esc(count)}</div>` : ''}<button class="archive-copy-link" id="copySectionLink" type="button"><i class="bi bi-link-45deg" aria-hidden="true"></i><span>Copy Link</span></button></div>`;
+  }
+
+  function shareFeedback(){
+    return `<div id="sectionLinkFallback" class="archive-copy-fallback" hidden><label for="sectionLinkValue">Copy this section link</label><div class="archive-copy-field"><input id="sectionLinkValue" type="url" readonly spellcheck="false"><button id="closeSectionLinkFallback" class="archive-copy-close" type="button">Close</button></div><p>Automatic copying is unavailable. Select and copy the link above.</p></div><div id="sectionLinkStatus" class="archive-sr-only" role="status" aria-live="polite"></div>`;
+  }
+
+  function bindShareActions(){
+    const button=$('copySectionLink');
+    if(!button) return;
+    clearTimeout(copyResetTimer);
+    button.setAttribute('aria-label','Copy link to '+$('activeViewTitle').textContent);
+    button.title='Copy this section with the selected year, quarter and status';
+    button.addEventListener('click',async()=>{
+      const url=routeURL();
+      clearTimeout(copyResetTimer);
+      button.querySelector('span').textContent='Copy Link';
+      button.disabled=true;
+      try {
+        if(!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(url);
+        if(!button.isConnected) return;
+        $('sectionLinkFallback').hidden=true;
+        button.querySelector('span').textContent='Copied';
+        $('sectionLinkStatus').textContent='Section link copied with the selected filters.';
+        copyResetTimer=setTimeout(()=>{
+          if(button.isConnected) button.querySelector('span').textContent='Copy Link';
+        },2000);
+      } catch (_) {
+        if(!button.isConnected) return;
+        $('sectionLinkFallback').hidden=false;
+        $('sectionLinkValue').value=url;
+        $('sectionLinkValue').focus();
+        $('sectionLinkValue').select();
+        $('sectionLinkStatus').textContent='Select and copy the section link shown above.';
+      } finally {
+        button.disabled=false;
+      }
+    });
+    const closeFallback=()=>{
+      $('sectionLinkFallback').hidden=true;
+      button.focus();
+    };
+    $('closeSectionLinkFallback').addEventListener('click',closeFallback);
+    $('sectionLinkValue').addEventListener('click',event=>event.target.select());
+    $('sectionLinkFallback').addEventListener('keydown',event=>{
+      if(event.key==='Escape'){event.preventDefault();closeFallback()}
+    });
+  }
 
   async function loadData(){
     const cfg = window.PORTFOLIO_CONFIG || {};
@@ -42,16 +203,19 @@
     }
     initFilters();
     initLayoutControls();
-    renderSidebar();
-    render();
+    restoreRoute();
+    window.addEventListener('popstate',restoreRoute);
+    window.addEventListener('hashchange',restoreRoute);
   }
 
   function initFilters(){
-    const years=[...new Set(entries.map(e=>Number(e.year)))].sort((a,b)=>b-a);
+    const years=[...new Set(entries.map(e=>Number(e.year)).filter(validYear))].sort((a,b)=>b-a);
+    if(!years.length) years.push(new Date().getFullYear());
+    defaultYear=String(years[0]);
     $('yearFilter').innerHTML=years.map(v=>`<option value="${v}">${v}</option>`).join('');
     $('yearFilter').value=years[0]||new Date().getFullYear();
-    $('yearFilter').addEventListener('change',()=>{activeStatus='all';renderSidebar();render();});
-    $('quarterFilter').addEventListener('change',()=>{activeStatus='all';renderSidebar();render();});
+    $('yearFilter').addEventListener('change',()=>{activeStatus='all';showCurrentView('push',true)});
+    $('quarterFilter').addEventListener('change',()=>{activeStatus='all';showCurrentView('push',true)});
   }
 
   function initLayoutControls(){
@@ -84,22 +248,22 @@
     const nav=$('sidebarNav');
     const base=periodEntries();
     nav.innerHTML=`
-      <button class="nav-item ${activeView==='overview'?'active':''}" data-view="overview"><span><i class="bi bi-grid-1x2"></i><span>Overview</span></span></button>
+      <a class="nav-item ${activeView==='overview'?'active':''}" data-view="overview" href="${esc(routeURL('overview','all'))}" ${activeView==='overview'?'aria-current="page"':''}><span><i class="bi bi-grid-1x2"></i><span>Overview</span></span></a>
       <div class="nav-label">CONTRIBUTIONS</div>
-      ${sections.map(s=>`<button class="nav-item ${activeView===slug(s.name)?'active':''}" data-view="${slug(s.name)}"><span><i class="bi ${s.icon}"></i><span>${esc(s.label)}</span></span><span class="nav-badge">${base.filter(e=>e.section===s.name).length}</span></button>`).join('')}`;
-    nav.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>{
-      activeView=btn.dataset.view;
-      activeStatus='all';
-      closeMobileSidebar();
-      renderSidebar();
-      render();
+      ${sections.map(s=>`<a class="nav-item ${activeView===slug(s.name)?'active':''}" data-view="${slug(s.name)}" href="${esc(routeURL(slug(s.name),'all'))}" ${activeView===slug(s.name)?'aria-current="page"':''}><span><i class="bi ${s.icon}"></i><span>${esc(s.label)}</span></span><span class="nav-badge">${base.filter(e=>e.section===s.name).length}</span></a>`).join('')}`;
+    nav.querySelectorAll('[data-view]').forEach(link=>link.addEventListener('click',event=>{
+      if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigateTo(link.dataset.view);
     }));
   }
 
   function render(){
     const title=activeView==='overview'?'Overview':sectionBySlug(activeView)?.label||'Overview';
     $('activeViewTitle').textContent=title;
+    document.title=title+' | Impact Archive';
     if(activeView==='overview') renderOverview(); else renderSection();
+    bindShareActions();
   }
 
   function stats(base){
@@ -136,7 +300,10 @@
           <h1 class="page-title">Creative & Digital Contributions</h1>
           <p class="page-subtitle">A visual record of creative, digital, AI and strategic work delivered across ${esc(period)}.</p>
         </div>
+        ${shareActions()}
       </div>
+
+      ${shareFeedback()}
 
       <div class="overview-kpis">${statCards(base)}</div>
 
@@ -177,6 +344,7 @@
       </section>
     </div>`;
     bindStatusCards();
+    document.querySelectorAll('[data-section]').forEach(el=>el.addEventListener('click',()=>navigateTo(el.dataset.section)));
     renderCharts(base);
   }
 
@@ -198,8 +366,7 @@
         const firstSection=sections.find(s=>periodEntries().some(e=>e.section===s.name && matchesStatus(e,activeStatus)));
         if(firstSection) activeView=slug(firstSection.name);
       }
-      renderSidebar();
-      render();
+      showCurrentView('push',true);
     }));
   }
 
@@ -217,11 +384,6 @@
       return `<button class="mix-segment" style="--segment-width:${pct}%;--segment-color:${item.color}" data-section="${esc(slug(item.section.name))}" title="${esc(item.section.label)} — ${item.count}"><span>${item.count}</span></button>`;
     }).join('') : '<div class="mix-empty">No contributions in this period</div>';
     const legend=items.map(item=>`<button class="mix-legend-item" data-section="${esc(slug(item.section.name))}"><span class="mix-dot" style="background:${item.color}"></span><span class="mix-legend-label">${esc(item.section.label)}</span><strong>${item.count}</strong></button>`).join('');
-    setTimeout(()=>{
-      document.querySelectorAll('[data-section]').forEach(el=>el.addEventListener('click',()=>{
-        activeView=el.dataset.section;activeStatus='all';renderSidebar();render();
-      }));
-    },0);
     return `<div class="mix-range"><span>${esc(periodLabel())}</span><span>${active.length} active areas</span></div><div class="mix-strip">${segments}</div><div class="mix-legend">${legend}</div>`;
   }
 
@@ -246,13 +408,14 @@
     const data=currentEntries();
     const isDeck=section.name.startsWith('Executive');
     const statusKeys=['all','Delivered','Published','Completed','Presented','Proposed','Liked — On Hold','Rejected','In Progress'];
-    const available=statusKeys.filter(key=>key==='all'||base.some(e=>matchesStatus(e,key)));
+    const available=statusKeys.filter(key=>key==='all'||key===activeStatus||base.some(e=>matchesStatus(e,key)));
     $('workspaceContent').innerHTML=`<div class="content-wrap">
-      <div class="page-head"><div><div class="eyebrow">Contribution Area</div><h1 class="page-title">${esc(section.name)}</h1><p class="page-subtitle">Browse the documented work, supporting creative and its recorded outcome for the selected period.</p></div><div class="content-count">${data.length} of ${base.length} contributions</div></div>
+      <div class="page-head"><div><div class="eyebrow">Contribution Area</div><h1 class="page-title">${esc(section.name)}</h1><p class="page-subtitle">Browse the documented work, supporting creative and its recorded outcome for the selected period.</p></div>${shareActions(`${data.length} of ${base.length} contributions`)}</div>
+      ${shareFeedback()}
       <div class="filter-row">${available.map(key=>`<button class="filter-chip ${activeStatus===key?'active':''}" data-filter-status="${esc(key)}">${key==='all'?'All':esc(key)}</button>`).join('')}</div>
       ${data.length ? (isDeck?deckList(data):`<div class="media-grid">${data.map(card).join('')}</div>`) : '<div class="empty-state">No entries match the current filters.</div>'}
     </div>`;
-    document.querySelectorAll('[data-filter-status]').forEach(btn=>btn.addEventListener('click',()=>{activeStatus=btn.dataset.filterStatus;render()}));
+    document.querySelectorAll('[data-filter-status]').forEach(btn=>btn.addEventListener('click',()=>navigateTo(activeView,btn.dataset.filterStatus,false)));
     bindMedia();
   }
 
@@ -269,7 +432,17 @@
   }
 
   function card(entry){
-    return `<article class="portfolio-card ${esc(entry.orientation||'landscape')}">${media(entry)}<div class="card-body-custom"><div class="card-title-row"><h3>${esc(entry.title)}</h3><span class="status-pill status-${slug(entry.status)}">${esc(entry.status)}</span></div><p class="contribution">${esc(entry.description||'')}</p><div class="meta-line">${esc(entry.quarter||'')} · ${esc(entry.year)}</div></div></article>`;
+    // Both CMS field names are supported to retain the earlier live-post patch.
+    let livePostURL='';
+    try {
+      const candidate=new URL(entry.external_link || entry.external_url || '');
+      if(['https:','http:'].includes(candidate.protocol)) livePostURL=candidate.href;
+    } catch (_) {}
+    const livePostButton = entry.status === 'Published' && livePostURL
+      ? `<a class="btn-live-post" href="${esc(livePostURL)}" target="_blank" rel="noopener noreferrer">View Live Post <i class="bi bi-box-arrow-up-right"></i></a>`
+      : '';
+
+    return `<article class="portfolio-card ${esc(entry.orientation||'landscape')}">${media(entry)}<div class="card-body-custom"><div class="card-title-row"><h3>${esc(entry.title)}</h3><span class="status-pill status-${slug(entry.status)}">${esc(entry.status)}</span></div><p class="contribution">${esc(entry.description||'')}</p><div class="card-footer-meta"><div class="meta-line">${esc(entry.quarter||'')} · ${esc(entry.year)}</div>${livePostButton}</div></div></article>`;
   }
 
   function deckList(list){
@@ -282,5 +455,6 @@
 
   }
 
+  initSectionLinkStyles();
   loadData();
 })();
